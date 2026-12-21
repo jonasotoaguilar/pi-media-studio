@@ -12,6 +12,12 @@ reads credentials only through `/login`.
 pi install npm:pi-media-studio
 ```
 
+Or through [Gentle Shell](https://gentlemanprogramming.com/gentle-hub/):
+
+```sh
+gentle-shell install npm:pi-media-studio
+```
+
 Requires Node `^22.19.0 || >=23.6.0` and an `ffmpeg` on `PATH` for video assembly.
 
 ## What you get
