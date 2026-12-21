@@ -59,3 +59,7 @@ customize rows, card styles, tool and message designs. This package is generatio
 ```sh
 npm test
 ```
+
+## Author
+
+[jonasotoaguilar](https://github.com/jonasotoaguilar)

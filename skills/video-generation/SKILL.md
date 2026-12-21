@@ -3,7 +3,7 @@ name: video-generation
 description: "Trigger: video, short/reel, explainer/presentation, demo, trailer/cinematic, educational, report/update/news, narrative/series, silent b-roll, TTS/stock/local AI; video_assets, video_compose."
 license: Apache-2.0
 metadata:
-  author: gentleman-programming
+  author: jonasotoaguilar
   version: "2.0"
 ---
 
