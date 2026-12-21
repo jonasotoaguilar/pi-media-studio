@@ -3,7 +3,7 @@ name: image-generation
 description: "Trigger: raster image, app icon, favicon, brand mark, web hero, OG, product, illustration, comic, sprite, pixel art. No vector/logo geometry."
 license: Apache-2.0
 metadata:
-  author: gentleman-programming
+  author: jonasotoaguilar
   version: "3.0"
 ---
 
