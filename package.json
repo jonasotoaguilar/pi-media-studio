@@ -10,6 +10,7 @@
     "video-generation"
   ],
   "license": "MIT",
+  "author": "jonasotoaguilar",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jonasotoaguilar/pi-studio-generation.git"
