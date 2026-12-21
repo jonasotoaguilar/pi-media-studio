@@ -1041,7 +1041,7 @@ function requestOf(provider, apiKey) {
   if (provider.id === 'pexels') return { method: 'GET', headers: { authorization: apiKey }, redirect: 'manual' };
   if (provider.id === 'pixabay') return { method: 'GET', headers: {}, redirect: 'manual' };
   const headers = { Accept: 'application/json' };
-  if (provider.id === 'wikimedia') headers['User-Agent'] = 'pi-studio-generation (Pi video plugin stock search)';
+  if (provider.id === 'wikimedia') headers['User-Agent'] = 'pi-media-studio (Pi video plugin stock search)';
   return { method: 'GET', headers, redirect: 'manual' };
 }
 
