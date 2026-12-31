@@ -906,9 +906,10 @@ async function runPickerPanel({ ui, ground, settingsTarget, root, entries, trans
     let cancelLocal = null;
     let effect;
     try {
-      effect = await ui.custom((hostTui, theme, _keybindings, done) => picker.createImagePickerView({
+      effect = await ui.custom((hostTui, theme, keybindings, done) => picker.createImagePickerView({
         ...g.view,
         screen,
+        keybindings,
         canSelect: g.canSelect,
         onRefuse: (text) => notify(ui, text, 'error'),
         helpers,
