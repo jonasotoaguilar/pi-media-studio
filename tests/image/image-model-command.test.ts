@@ -1033,7 +1033,7 @@ test('13d. a run that draws its picker is unchanged: a cancel reports nothing, s
 
 // A host that offers `ctx.ui.custom`: each mount receives a scripted key sequence and drives the
 // real pure view the command builds, resolving with the effect the view hands to `done`.
-function panelHost(script, answers?, host: { rows?: number } = {}) {
+function panelHost(script, answers?, host: { rows?: number; keybindings?: any } = {}) {
   const mounts = [];
   const notifications = [];
   const editor = [];
@@ -1074,7 +1074,7 @@ function panelHost(script, answers?, host: { rows?: number } = {}) {
             repaints.push(args.length === 0 ? 'plain' : args[0]);
           },
         };
-        const view = factory(hostTui, null, {}, resolve);
+        const view = factory(hostTui, null, host.keybindings ?? {}, resolve);
         const firstFrame = strip(view.render(100));
         mounts.push({ options, view, keys, firstFrame });
         for (const key of keys) view.handleInput(key);
@@ -1812,6 +1812,23 @@ test('20. enter on a model that is not installed confirms inside the panel, neve
   assert.equal(result.changed, false);
   assert.equal(transport.calls.length, 0, 'a question nobody answered downloads nothing');
   assert.deepEqual(store.listInstalled(f.modelsRoot, tinyCatalog()), []);
+});
+
+test('21. the image picker resolves cancel, confirm and arrows through the host keybindings', async () => {
+  const f = fixture();
+  // A person's remapped keys: the tokens match nothing in the raw byte table or pi-tui's matcher,
+  // so the panel only moves if it asks the host's own keybindings manager.
+  const custom = { DOWN: 'tui.select.down', OK: 'tui.select.confirm', ESC: 'tui.select.cancel' };
+  const keybindings = { matches: (data, action) => custom[data] === action };
+  const ui = panelHost([[ 'DOWN', 'OK', 'ESC', 'ESC' ]], undefined, { keybindings });
+  const settled = await Promise.race([
+    run(f, { ui, registry: registry() }),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 500)),
+  ]);
+  assert.notEqual(settled, 'timeout', 'esc and the other keys must reach the view through the host manager');
+  assert.equal(settled.cancelled, true, 'the remapped esc closes the panel instead of leaving it stuck');
+  assert.equal(ui.mounts.length, 1, 'navigation stays inside the single mounted panel');
+  assert.deepEqual(texts(ui), [], 'a cancel posts no notice');
 });
 
 // --- 16d. T2 (S2, S7 — image-ux-fixes): the model lives where the provider lives ----------------

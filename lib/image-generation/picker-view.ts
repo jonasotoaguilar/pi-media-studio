@@ -18,7 +18,10 @@
 // the same for the model's OWN document (`model: gpt-6-astra · project`). A local selection reads
 // `provider: local` and the model is that local model's label.
 //
-// KEYS, per screen and exactly as the legend says:
+// KEYS, per screen and exactly as the legend says. Every key is resolved through the host's own
+// keybindings manager first (`tui.select.cancel`, `tui.select.confirm`, `tui.select.up`,
+// `tui.select.down`) — so a terminal that delivers escape as a CSI-u sequence or a person who
+// remapped a key still drives the view — and the raw bytes stay as the fallback:
 //   entry     ↑/↓ (and j/k) move, enter opens the focused list, esc closes.
 //   external  ↑/↓ move, enter opens that provider's model choice when it is READY; enter on a
 //             provider that is NOT ready leaves through one `login` effect instead, so the caller
@@ -128,6 +131,17 @@ const UNAVAILABLE_LINES = Object.freeze({
   local: '(local models unavailable)',
 });
 
+// The host keybindings each named key answers to, asked before the raw bytes so the host's own
+// manager resolves a remapped key or a keybinding sequence.
+const ACTION_BINDINGS = Object.freeze({
+  escape: 'tui.select.cancel',
+  'ctrl+c': 'tui.select.cancel',
+  enter: 'tui.select.confirm',
+  return: 'tui.select.confirm',
+  up: 'tui.select.up',
+  down: 'tui.select.down',
+});
+
 // Raw fallbacks for the keys this view binds, mirroring the sequences pi-tui's matcher accepts, so
 // the panel stays drivable when the injected helper module failed to load.
 const RAW_KEY_BYTES = Object.freeze({
@@ -176,8 +190,15 @@ function pad(helpers, text, width) {
   return clipped + ' '.repeat(Math.max(0, width - measure(helpers, clipped)));
 }
 
-function keyMatches(helpers, data, names) {
+function keyMatches(helpers, data, names, keybindings) {
   for (const name of names) {
+    const action = ACTION_BINDINGS[name];
+    try {
+      if (action !== undefined && keybindings && typeof keybindings.matches === 'function'
+        && keybindings.matches(data, action) === true) return true;
+    } catch {
+      // A hostile host manager falls through to the helper matcher and the raw sequence.
+    }
     try {
       if (helpers && typeof helpers.matchesKey === 'function' && helpers.matchesKey(data, name)) return true;
     } catch {
@@ -246,9 +267,11 @@ interface ImagePickerViewOptions {
   selectedScope?: any;
   screen?: any;
   rowsAvailable?: any;
-  // The host's own: the theme, its measurement helpers and the repaint callback.
+  // The host's own: the theme, its measurement helpers, its keybinding manager and the repaint
+  // callback.
   helpers?: any;
   theme?: any;
+  keybindings?: any;
   requestRender?: any;
   // The caller's seams: the selectability rule, the refusal sink, the install pair and the exit.
   canSelect?: any;
@@ -269,6 +292,7 @@ function createImagePickerView(options: ImagePickerViewOptions = {}) {
     : (selectedProvider === '' ? 'none' : 'resolved');
   const helpers = opts.helpers !== null && typeof opts.helpers === 'object' ? opts.helpers : null;
   const theme = opts.theme !== null && typeof opts.theme === 'object' ? opts.theme : null;
+  const keybindings = opts.keybindings !== null && typeof opts.keybindings === 'object' ? opts.keybindings : null;
   const canSelect = typeof opts.canSelect === 'function'
     ? opts.canSelect
     : (id) => defaultCanSelect(externals, locals, id);
@@ -517,11 +541,11 @@ function createImagePickerView(options: ImagePickerViewOptions = {}) {
   }
 
   function handleConfirmation(data) {
-    if (keyMatches(helpers, data, ['escape', 'ctrl+c'])) {
+    if (keyMatches(helpers, data, ['escape', 'ctrl+c'], keybindings)) {
       closeConfirmation();
       return undefined;
     }
-    if (keyMatches(helpers, data, ['enter', 'return'])) acceptConfirmation();
+    if (keyMatches(helpers, data, ['enter', 'return'], keybindings)) acceptConfirmation();
     return undefined;
   }
 
@@ -599,32 +623,32 @@ function createImagePickerView(options: ImagePickerViewOptions = {}) {
   }
 
   function handleEntry(data) {
-    if (keyMatches(helpers, data, ['escape', 'ctrl+c'])) {
+    if (keyMatches(helpers, data, ['escape', 'ctrl+c'], keybindings)) {
       finish({ kind: 'close' });
       return undefined;
     }
-    if (keyMatches(helpers, data, ['enter', 'return'])) {
+    if (keyMatches(helpers, data, ['enter', 'return'], keybindings)) {
       openFocused();
       return undefined;
     }
-    if (keyMatches(helpers, data, ['up', 'k'])) move(-1);
-    else if (keyMatches(helpers, data, ['down', 'j'])) move(1);
+    if (keyMatches(helpers, data, ['up', 'k'], keybindings)) move(-1);
+    else if (keyMatches(helpers, data, ['down', 'j'], keybindings)) move(1);
     return undefined;
   }
 
   function handleList(data) {
-    if (keyMatches(helpers, data, ['escape', 'ctrl+c'])) {
+    if (keyMatches(helpers, data, ['escape', 'ctrl+c'], keybindings)) {
       state.screen = 'entry';
       state.cursor = 0;
       requestPaint();
       return undefined;
     }
-    if (keyMatches(helpers, data, ['d'])) return makeDefault('global');
-    if (keyMatches(helpers, data, ['u'])) return useInSession();
-    if (state.screen === 'external' && keyMatches(helpers, data, ['enter', 'return'])) {
+    if (keyMatches(helpers, data, ['d'], keybindings)) return makeDefault('global');
+    if (keyMatches(helpers, data, ['u'], keybindings)) return useInSession();
+    if (state.screen === 'external' && keyMatches(helpers, data, ['enter', 'return'], keybindings)) {
       return enterExternal();
     }
-    if (state.screen === 'local' && keyMatches(helpers, data, ['enter', 'return'])) {
+    if (state.screen === 'local' && keyMatches(helpers, data, ['enter', 'return'], keybindings)) {
       const row = focusedRow();
       if (row !== null) {
         // A model that is not installed asks first, in this panel; an installed one asks the
@@ -634,8 +658,8 @@ function createImagePickerView(options: ImagePickerViewOptions = {}) {
       }
       return undefined;
     }
-    if (keyMatches(helpers, data, ['up', 'k'])) move(-1);
-    else if (keyMatches(helpers, data, ['down', 'j'])) move(1);
+    if (keyMatches(helpers, data, ['up', 'k'], keybindings)) move(-1);
+    else if (keyMatches(helpers, data, ['down', 'j'], keybindings)) move(1);
     return undefined;
   }
 
@@ -645,7 +669,7 @@ function createImagePickerView(options: ImagePickerViewOptions = {}) {
     // While a local install runs, `esc` (and the interrupt it shares a byte with) is the cancel and
     // every other key does nothing: `d`, `s` and the arrows cannot act on a list it is still filling.
     if (state.installing) {
-      if (keyMatches(helpers, data, ['escape', 'ctrl+c'])) cancel();
+      if (keyMatches(helpers, data, ['escape', 'ctrl+c'], keybindings)) cancel();
       return undefined;
     }
     if (state.screen === 'confirm') return handleConfirmation(data);
